@@ -121,7 +121,8 @@ public enum GenericHTMLProcessor: MetadataProcessor {
 
 extension Element {
     func webURL(for attribute: String) -> URL? {
-        guard let raw = try? attr(attribute), !raw.allSatisfy(\.isWhitespace),
+        guard let raw = try? attr(attribute).trimmingCharacters(in: .whitespacesAndNewlines),
+              !raw.isEmpty, !raw.hasPrefix("#"),
               let absolute = try? absUrl(attribute), let url = URL(string: absolute),
               let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http",
               let host = url.host, !host.isEmpty else {

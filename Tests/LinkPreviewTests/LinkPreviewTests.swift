@@ -152,7 +152,9 @@ struct LinkPreviewTests {
 
     @Test func skipsInvalidIconsAndMatchesRelTokens() async throws {
         let result = try await preview(html: """
+        <link rel="icon" href="" />
         <link rel="icon" href=" " />
+        <link rel="icon" href="#icon" />
         <link rel="icon" href="javascript:void(0)" />
         <link rel="mask-icon" href="/mask.svg" />
         <link rel="SHORTCUT   ICON" href="/valid.png" />
