@@ -80,22 +80,33 @@ public final class LinkPreviewProvider {
         }
     }
 
+    private func request(for url: URL, headers: [String: String]) -> LinkPreviewURLRequest {
+        var httpRequest = LinkPreviewURLRequest(url: url, timeout: options.requestTimeout)
+        for (header, value) in headers {
+            httpRequest.setValue(value, forHTTPHeaderField: header)
+        }
+        httpRequest.setValue(bestUserAgent(for: url), forHTTPHeaderField: "User-Agent")
+        httpRequest.setValue("en-US,en;q=0.9", forHTTPHeaderField: "Accept-Language")
+        return httpRequest
+    }
+
+    /// Returns the same HTML used for a live preview, or nil for non-HTML resources.
+    public func loadHTML(from url: URL, headers: [String: String] = [:]) async throws -> String? {
+        guard case let .html(data) = try await request(for: url, headers: headers).load() else {
+            return nil
+        }
+        return String(decoding: data, as: UTF8.self)
+    }
+
     /// Loads a link preview from the provided URL, optionally providing a set
     /// of custom headers.
     public func load(
         from url: URL,
         headers: [String: String] = [:]
     ) async throws -> LinkPreview {
-		var httpRequest = LinkPreviewURLRequest(url: url, timeout: options.requestTimeout)
-        for (header, value) in headers {
-            httpRequest.setValue(value, forHTTPHeaderField: header)
-        }
-        httpRequest.setValue(bestUserAgent(for: url), forHTTPHeaderField: "User-Agent")
-        httpRequest.setValue("en-US,en;q=0.9", forHTTPHeaderField: "Accept-Language")
-
         var preview = LinkPreview(url: url)
         var document: Document?
-        switch try await httpRequest.load() {
+        switch try await request(for: url, headers: headers).load() {
         case let .html(data):
             let html = String(decoding: data, as: UTF8.self)
             document = try SwiftSoup.parse(html, url.absoluteString)

@@ -20,59 +20,51 @@ struct LinkPreviewTests {
     }
 
     @Test func descriptionFallback() async throws {
-        let provider = LinkPreviewProvider()
-        let preview = try await provider.load(html: """
+        let preview = try await self.preview(html: """
         <head>
         <meta property="og:title" content="Title" />
         <meta name="description" content="Hello, world" />
         </head>
-        """, url: URL(string: "https://example.com")!)
+        """)
         #expect(preview.title == "Title")
         #expect(preview.description == "Hello, world")
     }
 
     @Test func titleFallback() async throws {
-        let provider = LinkPreviewProvider()
-        let preview = try await provider.load(html: """
+        let preview = try await self.preview(html: """
         <head>
         <title>Title</title>
         <meta name="description" content="Hello, world" />
         </head>
-        """, url: URL(string: "https://example.com")!)
+        """)
         #expect(preview.title == "Title")
         #expect(preview.description == "Hello, world")
     }
 
     @Test(arguments: ["", " \t\n", "&nbsp;"])
     func blankOpenGraphTitleFallsBackToHTML(_ content: String) async throws {
-        let provider = LinkPreviewProvider()
-        provider.options.allowAdditionalRequests = false
-        let preview = try await provider.load(html: """
+        let preview = try await self.preview(html: """
         <title>HTML title</title>
         <meta property="og:title" content="\(content)" />
-        """, url: URL(string: "https://example.com")!)
+        """)
         #expect(preview.title == "HTML title")
     }
 
     @Test func blankTitleDoesNotReplaceAnOpenGraphTitle() async throws {
-        let provider = LinkPreviewProvider()
-        provider.options.allowAdditionalRequests = false
-        let preview = try await provider.load(html: """
+        let preview = try await self.preview(html: """
         <title>HTML title</title>
         <meta property="og:title" content="Open Graph title" />
         <meta name="og:title" content="" />
-        """, url: URL(string: "https://example.com")!)
+        """)
         #expect(preview.title == "Open Graph title")
     }
 
     @Test(arguments: ["", "<title>   </title>", "<title>&nbsp;</title>"])
     func blankTitleWithoutFallback(_ html: String) async throws {
-        let provider = LinkPreviewProvider()
-        provider.options.allowAdditionalRequests = false
-        let preview = try await provider.load(html: """
+        let preview = try await self.preview(html: """
         \(html)
         <meta property="og:title" content="" />
-        """, url: URL(string: "https://example.com")!)
+        """)
         #expect(preview.title == nil)
     }
 
@@ -99,6 +91,7 @@ struct LinkPreviewTests {
         <meta name="twitter:description" content="Social" />
         <meta name="twitter:image:alt" content="Photo caption" />
         <meta name="\(property)" content="https://example.com/card.jpg" />
+        <meta name="\(property)" content="/duplicate.jpg" />
         """)
         #expect(result.description == "Social")
         #expect(result.imageURL?.absoluteString == "https://example.com/card.jpg")
@@ -140,10 +133,20 @@ struct LinkPreviewTests {
         #expect(result.imageURL?.absoluteString == "https://example.com/posts/cover.jpg")
     }
 
+    @Test(arguments: ["image:url", "og:image:url:alt", "og:twitter:image"])
+    func unrelatedPropertiesCannotSupplyAnImage(_ property: String) async throws {
+        let result = try await preview(html: """
+        <meta property="\(property)" content="https://example.com/unrelated.jpg" />
+        <meta name="twitter:image" content="/card.jpg" />
+        """)
+        #expect(result.imageURL?.absoluteString == "https://example.com/card.jpg")
+    }
+
     @Test func ignoresEmptyMetadataAndImageCaptions() async throws {
         let result = try await preview(html: """
         <meta name="description" content=" " />
         <meta property="og:image" content="" />
+        <meta property="og:image:url" content="#image" />
         <meta name="twitter:image:alt" content="Caption" />
         """)
         #expect(result.description == nil)

@@ -22,6 +22,7 @@ public enum OpenGraphProcessor: MetadataProcessor {
         guard let document else {
             return
         }
+        var fallbackImages: [String: URL] = [:]
         let metaTags = try? document.select("meta")
         for metaTag in metaTags?.array() ?? [] {
             let propertyTag = try? metaTag.attr("property")
@@ -43,6 +44,9 @@ public enum OpenGraphProcessor: MetadataProcessor {
             switch propertyNameTag {
             case "og:image", "og:image:url", "og:image:secure_url", "twitter:image", "twitter:image:src":
                 guard let image = metaTag.webURL(for: "content") else { continue }
+                if propertyNameTag != "og:image", isOpenGraph || fallbackImages[propertyNameTag] == nil {
+                    fallbackImages[propertyNameTag] = image
+                }
                 content = image.absoluteString
             default:
                 guard let value = try? metaTag.attr("content") else { continue }
@@ -69,12 +73,9 @@ public enum OpenGraphProcessor: MetadataProcessor {
             preview.properties[name] = property
         }
 
-        if preview.imageURL == nil {
-            let image = preview.property(named: "image")?.metadata
-            let twitter = preview.property(named: "twitter")?.metadata
-            if let fallback = image?["secure_url"] ?? image?["url"] ?? twitter?["image"] ?? twitter?["image:src"] {
-                preview.imageURL = URL(string: fallback)
-            }
+        if preview.imageURL == nil, !fallbackImages.isEmpty {
+            preview.imageURL = fallbackImages["og:image:secure_url"] ?? fallbackImages["og:image:url"]
+                ?? fallbackImages["twitter:image"] ?? fallbackImages["twitter:image:src"]
         }
     }
 }
