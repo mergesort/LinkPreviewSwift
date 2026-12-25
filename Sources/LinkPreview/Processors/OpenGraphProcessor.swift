@@ -42,6 +42,9 @@ public enum OpenGraphProcessor: MetadataProcessor {
                 continue
             }
             let name = String(components.removeFirst())
+            if name == "title", components.isEmpty, content.allSatisfy(\.isWhitespace) {
+                continue
+            }
             var property = preview.properties[name, default: .init(name: name)]
 
             // Ignore redundant values, but treat OpenGraph data as authoritative.

@@ -61,7 +61,7 @@ public enum GenericHTMLProcessor: MetadataProcessor {
     }
 
     private static func findTitle(in document: Document) -> String? {
-        try? document.select("title").text()
+        try? document.select("title").text().trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty
     }
 
     static func defaultFaviconIfExists(

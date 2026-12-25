@@ -43,6 +43,39 @@ struct LinkPreviewTests {
         #expect(preview.description == "Hello, world")
     }
 
+    @Test(arguments: ["", " \t\n", "&nbsp;"])
+    func blankOpenGraphTitleFallsBackToHTML(_ content: String) async throws {
+        let provider = LinkPreviewProvider()
+        provider.options.allowAdditionalRequests = false
+        let preview = try await provider.load(html: """
+        <title>HTML title</title>
+        <meta property="og:title" content="\(content)" />
+        """, url: URL(string: "https://example.com")!)
+        #expect(preview.title == "HTML title")
+    }
+
+    @Test func blankTitleDoesNotReplaceAnOpenGraphTitle() async throws {
+        let provider = LinkPreviewProvider()
+        provider.options.allowAdditionalRequests = false
+        let preview = try await provider.load(html: """
+        <title>HTML title</title>
+        <meta property="og:title" content="Open Graph title" />
+        <meta name="og:title" content="" />
+        """, url: URL(string: "https://example.com")!)
+        #expect(preview.title == "Open Graph title")
+    }
+
+    @Test(arguments: ["", "<title>   </title>", "<title>&nbsp;</title>"])
+    func blankTitleWithoutFallback(_ html: String) async throws {
+        let provider = LinkPreviewProvider()
+        provider.options.allowAdditionalRequests = false
+        let preview = try await provider.load(html: """
+        \(html)
+        <meta property="og:title" content="" />
+        """, url: URL(string: "https://example.com")!)
+        #expect(preview.title == nil)
+    }
+
     @Test func dropbox() async throws {
         let provider = LinkPreviewProvider()
         let preview = try await provider.load(from: URL(string: "https://www.dropbox.com/scl/fi/9zhr8oqh8d49vgkvtn6jo/IMG_3996.HEIC?rlkey=iw62xieb2yrxtn0ujczl2lmkb&st=yq524xne&dl=0")!)
