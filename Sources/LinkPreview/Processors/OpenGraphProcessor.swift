@@ -38,12 +38,19 @@ public enum OpenGraphProcessor: MetadataProcessor {
                 components.removeFirst()
             }
 
-            guard let content = try? metaTag.attr("content") else {
-                continue
-            }
             let name = String(components.removeFirst())
-            if name == "title", components.isEmpty, content.allSatisfy(\.isWhitespace) {
-                continue
+            let content: String
+            switch propertyNameTag {
+            case "og:image", "og:image:url", "og:image:secure_url", "twitter:image", "twitter:image:src":
+                guard let image = metaTag.webURL(for: "content") else { continue }
+                content = image.absoluteString
+            default:
+                guard let value = try? metaTag.attr("content") else { continue }
+                if ["og:title", "og:description", "twitter:description"].contains(propertyNameTag),
+                   value.allSatisfy(\.isWhitespace) {
+                    continue
+                }
+                content = value
             }
             var property = preview.properties[name, default: .init(name: name)]
 
@@ -53,13 +60,21 @@ public enum OpenGraphProcessor: MetadataProcessor {
                     property.content = content
                 }
             } else {
-                let metadataName = String(components.removeFirst())
-                if property.metadata[metadataName] == nil  || isOpenGraph {
+                let metadataName = name == "twitter" ? components.joined(separator: ":") : String(components[0])
+                if property.metadata[metadataName] == nil || isOpenGraph {
                     property.metadata[metadataName] = content
                 }
             }
 
             preview.properties[name] = property
+        }
+
+        if preview.imageURL == nil {
+            let image = preview.property(named: "image")?.metadata
+            let twitter = preview.property(named: "twitter")?.metadata
+            if let fallback = image?["secure_url"] ?? image?["url"] ?? twitter?["image"] ?? twitter?["image:src"] {
+                preview.imageURL = URL(string: fallback)
+            }
         }
     }
 }

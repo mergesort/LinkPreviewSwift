@@ -16,7 +16,7 @@ public enum GenericHTMLProcessor: MetadataProcessor {
         .always
     }
 
-    static let faviconProperties = ["icon", "shortcut icon", "apple-touch-icon", "apple-touch-icon-precomposed"]
+    static let faviconProperties = ["icon", "apple-touch-icon", "apple-touch-icon-precomposed"]
 
     static func findFaviconURL(in document: Document) -> URL? {
         guard let tags = try? document.select("link[rel]") else {
@@ -24,8 +24,10 @@ public enum GenericHTMLProcessor: MetadataProcessor {
         }
         for tag in tags {
             let rel = (try? tag.attr("rel")) ?? ""
-            if Self.faviconProperties.contains(rel), let content = try? tag.absUrl("href") {
-                return URL(string: content)
+            let tokens = rel.lowercased().split(whereSeparator: \.isWhitespace)
+            if tokens.contains(where: { faviconProperties.contains(String($0)) }),
+               let icon = tag.webURL(for: "href") {
+                return icon
             }
         }
         return nil
@@ -52,8 +54,9 @@ public enum GenericHTMLProcessor: MetadataProcessor {
         let metaTags = (try? document.select("meta[name]").array()) ?? []
         for metaTag in metaTags {
             let name = (try? metaTag.attr("name")) ?? ""
-            if name.caseInsensitiveCompare("description") == .orderedSame {
-                return try? metaTag.attr("content")
+            if name.caseInsensitiveCompare("description") == .orderedSame,
+               let content = try? metaTag.attr("content"), !content.allSatisfy(\.isWhitespace) {
+                return content
             }
         }
 
@@ -111,7 +114,19 @@ public enum GenericHTMLProcessor: MetadataProcessor {
         }
 
         if preview.description == nil, let document {
-            preview.description = findDescription(in: document)
+            preview.description = findDescription(in: document) ?? preview.property(named: "twitter")?.metadata["description"]
         }
+    }
+}
+
+extension Element {
+    func webURL(for attribute: String) -> URL? {
+        guard let raw = try? attr(attribute), !raw.allSatisfy(\.isWhitespace),
+              let absolute = try? absUrl(attribute), let url = URL(string: absolute),
+              let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http",
+              let host = url.host, !host.isEmpty else {
+            return nil
+        }
+        return url
     }
 }
